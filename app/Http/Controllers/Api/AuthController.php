@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+
+class AuthController extends Controller
+{
+    public function login(Request $request)
+    {
+        try {
+            $request->validate([
+                'email' => 'required|email',
+                'password' => 'required',
+                'device_name' => 'required',
+            ]);
+            $user = User::where('email', $request->email)->first();
+            if (!$user || !Hash::check($request->password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'email' => ['The provided credentials are incorrect.'],
+                ]);
+            }
+
+            return $user->createToken($request->device_name)->plainTextToken;
+
+        } catch (ValidationException $e) {
+
+            return response()->json(['error' => $e->validator->errors()], 200);
+
+        } catch (\Exception $e) {
+
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function logout(Request $request)
+    {
+        try {
+            $user = $request->user();
+            $user->tokens()->delete();
+            return response()->json(['message' => 'Tokens deleted successfully'], 200);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function register(Request $request)
+    {
+        try {
+            $request->validate([
+                'name' => 'required|string|max:255',
+                'email' => 'required|email|unique:users,email',
+                'password' => 'required|string|min:6',
+                'device_name' => 'required|string',
+            ]);
+            $user = User::create([
+                'name' => $request->input('name'),
+                'email' => $request->input('email'),
+                'password' => Hash::make($request->input('password')),
+            ]);
+
+            $recipient = $user->email;
+            $subject = 'Welcome to Our Platform';
+            $body = 'Thank you for registering!';
+            Mail::raw($body, function (Message $message) use ($recipient, $subject) {
+                $message->to($recipient);
+                $message->subject($subject);
+            });
+            return response()->json(['message' => 'User registered successfully', 'user' => $user], 201);
+
+        } catch (ValidationException $e) {
+            return response()->json(['error' => $e->validator->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function getUser(Request $request)
+    {
+        $user = $request->user();
+        $user->photo_path = url('/storage/' . $user->photo_path);
+        return response()->json($user);
+    }
+
+
+    public function update_profile(Request $request)
+    {
+        try {
+            $user = $request->user();
+            $request->validate([
+                'name' => 'sometimes|string|max:255',
+                'email' => 'sometimes|email|unique:users,email,' . $user->id,
+                'password' => 'nullable|string|min:6',
+                'device_name' => 'required|string',
+            ]);
+
+            $data = [];
+            if ($request->filled('name')) {
+                $data['name'] = $request->input('name');
+            }
+
+            if ($request->filled('email')) {
+                $data['email'] = $request->input('email');
+            }
+
+            if ($request->filled('password')) {
+                $data['password'] = Hash::make($request->input('password'));
+            }
+
+            $user->update($data);
+
+            return response()->json(['message' => 'Profile updated successfully', 'user' => $user]);
+        } catch (ValidationException $e) {
+
+            return response()->json(['error' => $e->validator->errors()], 422);
+
+        } catch (\Exception $e) {
+
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+    
+    public function update(Request $request, User $user)
+    {
+        // Code for updating other users (if needed)
+    }
+
+    public function destroy(User $user)
+    {
+        // Code for deleting a user (if needed)
+    }
+}
