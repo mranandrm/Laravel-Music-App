@@ -9,6 +9,9 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
+
+use App\Models\Song;
 
 class SongsTable
 {
@@ -24,8 +27,12 @@ class SongsTable
                 TextColumn::make('brand_id')
                     ->numeric()
                     ->sortable(),
-                ImageColumn::make('image_path'),
-                TextColumn::make('song_path')
+                ImageColumn::make('image_path')
+                    ->label('Image')
+                    ->getStateUsing(fn (Song $record) => url($record->GetImagePath())),
+
+                ImageColumn::make('song_path')                    
+                    ->getStateUsing(fn (Song $record) => url($record->GetSongPath()))
                     ->searchable(),
                 TextColumn::make('created_at')
                     ->dateTime()

@@ -55,4 +55,5 @@ class SongResource extends Resource
             'edit' => EditSong::route('/{record}/edit'),
         ];
     }
+    
 }
